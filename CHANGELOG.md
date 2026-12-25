@@ -3,14 +3,15 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
-## Unreleased
+## 0.4.2-custom
 
 ### New
 
-- Optional synced lyrics in the pill and player, from LRCLIB. Off by default.
-- A Bluetooth device that has just connected shows in the pill with its battery.
-- Custom JSON metric widgets: up to twelve readings from files or HTTPS addresses, on their own island and panel.
-- Search understands `focus 25` and unit conversions such as `10 km to miles`.
+- Antigravity model quota support in AI limits (via `agy usage --json`), alongside Codex, with a toggle in *Settings → AI limits*.
+- Configurable glass shadow intensity slider in *Settings → Look → Glass* (0% to 100%, softer 35% default, drag left to turn off completely).
+- Toggleable **Compact system resources** option in *Settings → Bar → Islands*: combines CPU, memory, and disk into one compact card with a unified detail panel, freeing up space for the apps bar.
+- Open apps stay visible on the main bar ahead of closed pinned icons when space is tight.
+- Includes additions from PR #11: optional synced lyrics in the pill and player (LRCLIB, off by default), Bluetooth device battery toast in the pill, custom JSON metric widgets, and search support for `focus 25` and unit conversions (e.g. `10 km to miles`).
 
 ## 0.4.1
 
