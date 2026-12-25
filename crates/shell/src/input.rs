@@ -572,9 +572,27 @@ impl App {
         // The first island to the right of the pointer comes after it.
         let next = self.screens[n].bar.iter().filter(|b| b.0 != i && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
         let mut order = self.st.cfg.bar.order.clone();
-        order.retain(|o| *o != i);
-        let at = next.and_then(|k| order.iter().position(|o| *o == k)).unwrap_or(order.len());
-        order.insert(at, i);
+        let moved: Vec<Island> = if i == Island::System {
+            order.iter().copied().filter(|o| o.is_resource()).collect()
+        } else {
+            vec![i]
+        };
+        if moved.is_empty() {
+            return;
+        }
+        order.retain(|o| !moved.contains(o));
+        let at = next
+            .and_then(|k| {
+                if k == Island::System {
+                    order.iter().position(|o| o.is_resource())
+                } else {
+                    order.iter().position(|o| *o == k)
+                }
+            })
+            .unwrap_or(order.len());
+        for (offset, item) in moved.into_iter().enumerate() {
+            order.insert(at + offset, item);
+        }
         if order != self.st.cfg.bar.order {
             self.set(|c| c.bar.order = order);
         }

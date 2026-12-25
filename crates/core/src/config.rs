@@ -90,6 +90,7 @@ pub enum Island {
     Memory,
     Cpu,
     Disk,
+    System,
     Network,
     Ai,
     Github,
@@ -104,6 +105,10 @@ impl Island {
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
         matches!(self, Island::Pill | Island::Apps | Island::Status)
+    }
+    /// Resource monitors that can be condensed into a single `System` card.
+    pub fn is_resource(self) -> bool {
+        matches!(self, Island::Cpu | Island::Memory | Island::Disk)
     }
 }
 
@@ -170,6 +175,8 @@ pub struct Bar {
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
+    /// Combine CPU, memory and disk into one compact island to leave more room for apps.
+    pub compact_resources: bool,
     pub magnify: bool,
     pub labels: bool,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
@@ -322,6 +329,7 @@ impl Default for Bar {
             all_screens: true,
             hide: Hide::Never,
             reserve_space: true,
+            compact_resources: true,
             magnify: true,
             labels: true,
             pins: None,

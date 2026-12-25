@@ -13,10 +13,31 @@ pub const MARGIN: f32 = 8.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 
+/// Bar islands after optionally condensing CPU, memory and disk into one `System` card.
+pub fn effective_order(st: &State) -> Vec<Island> {
+    let raw = &st.cfg.bar.order;
+    if !st.cfg.bar.compact_resources || raw.iter().filter(|i| i.is_resource()).count() < 2 {
+        return raw.clone();
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    let mut inserted = false;
+    for &i in raw {
+        if i.is_resource() {
+            if !inserted {
+                out.push(Island::System);
+                inserted = true;
+            }
+        } else {
+            out.push(i);
+        }
+    }
+    out
+}
+
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
-    let order = &st.cfg.bar.order;
+    let order = effective_order(st);
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // The apps take what the others leave; try to keep all open apps visible on the bar.
@@ -137,5 +158,22 @@ mod tests {
             let r = at(&st, ctx, x, 767.0, (200.0, 300.0));
             assert!(r.x >= MARGIN && r.right() <= ctx.w - MARGIN && r.bottom() <= ctx.h);
         }
+    }
+    #[test]
+    fn compact_resources_combines_and_frees_app_room() {
+        let sh = shared();
+        let (mut ctx_sep, mut st) = screen(1366.0, 768.0);
+        st.cfg.bar.order = vec![Island::Cpu, Island::Memory, Island::Disk, Island::Pill, Island::Apps, Island::Status, Island::Ai];
+        st.tasks = (0..12).map(|i| smooth_core::tasks::Task { id: format!("a{i}"), windows: vec![], pinned: true }).collect();
+        st.cfg.bar.compact_resources = false;
+        let sep = islands(&st, &sh, &mut ctx_sep, None);
+        assert!(!sep.iter().any(|x| x.0 == Island::System));
+
+        let mut ctx_cmp = ctx_sep;
+        st.cfg.bar.compact_resources = true;
+        let cmp = islands(&st, &sh, &mut ctx_cmp, None);
+        assert!(cmp.iter().any(|x| x.0 == Island::System));
+        assert!(!cmp.iter().any(|x| x.0.is_resource()));
+        assert!(ctx_cmp.apps > ctx_sep.apps, "compact ({}) should fit more apps than separate ({})", ctx_cmp.apps, ctx_sep.apps);
     }
 }

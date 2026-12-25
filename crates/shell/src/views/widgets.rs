@@ -27,6 +27,25 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
+            Island::System => {
+                let mut h = PAD * 2.0 + 30.0;
+                let has_cpu = st.cfg.bar.order.contains(&Island::Cpu);
+                let has_mem = st.cfg.bar.order.contains(&Island::Memory);
+                let has_disk = st.cfg.bar.order.contains(&Island::Disk);
+                if has_cpu {
+                    h += 84.0;
+                }
+                if has_mem {
+                    h += 74.0;
+                }
+                if has_disk {
+                    h += st.stats.disks.len().max(1) as f32 * 58.0 + 6.0;
+                }
+                if has_cpu || has_mem {
+                    h += 30.0 + 4.0 * 34.0;
+                }
+                (350.0, h.min(max))
+            }
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
@@ -130,6 +149,73 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
             a.cut_top(6.0);
             ui.button(a.cut_top(34.0), None, tr("Free up space"), Kind::Normal, Act::Url("ms-settings:storagesense".into()));
+        }
+        Island::System => {
+            let s = &st.stats;
+            let has_cpu = st.cfg.bar.order.contains(&Island::Cpu);
+            let has_mem = st.cfg.bar.order.contains(&Island::Memory);
+            let has_disk = st.cfg.bar.order.contains(&Island::Disk);
+            let right = if has_mem && s.mem_total > 0 { format!("{} / {}", bytes(s.mem_used), bytes(s.mem_total)) } else { String::new() };
+            title(ui, &mut a, tr("System"), &right);
+            if has_cpu {
+                let mut r = a.cut_top(74.0);
+                a.cut_top(10.0);
+                ui.card(r);
+                r = r.inset(14.0, 10.0);
+                let mut left = r.cut_left(86.0);
+                ui.text(tr("Processor"), left.cut_top(16.0), 11.5, 400, c.dim);
+                ui.text(&percent(s.cpu), left, 24.0, 600, c.text);
+                let mut h: Vec<f32> = st.cpu.iter().copied().collect();
+                while h.len() < 60 {
+                    h.insert(0, 0.0);
+                }
+                ui.p.chart(r, &h, 2.0, load_color(&c, s.cpu), true);
+            }
+            if has_mem {
+                let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
+                let r = a.cut_top(64.0);
+                a.cut_top(10.0);
+                ui.card(r);
+                let mut q = r.inset(14.0, 10.0);
+                let ring = q.cut_left(44.0);
+                ui.p.ring(ring.cx(), ring.cy(), 18.0, 4.5, v, load_color(&c, v), c.track);
+                q.cut_left(12.0);
+                let mut top_row = q.cut_top(22.0);
+                ui.right(&percent(v), top_row.cut_right(48.0), 15.0, 600, c.text);
+                ui.text(tr("Memory"), top_row, 13.0, 600, c.text);
+                ui.text(&format!("{} / {} {}", bytes(s.mem_used), bytes(s.mem_total), tr("in use")), q, 12.0, 400, c.dim);
+            }
+            if has_disk {
+                for d in &s.disks {
+                    let r = a.cut_top(58.0).inset(0.0, 3.0);
+                    ui.card(r);
+                    let mut q = r.inset(14.0, 9.0);
+                    let name = if d.label.is_empty() { format!("{} {}:", tr("Disk"), d.letter) } else { format!("{} ({}:)", d.label, d.letter) };
+                    let mut t = q.cut_top(18.0);
+                    ui.right(&format!("{} {}", bytes(d.free), tr("free")), t.cut_right(110.0), 12.0, 400, c.dim);
+                    ui.text(&name, t, 12.5, 600, c.text);
+                    let b = rect(q.x, q.bottom() - 8.0, q.w, 6.0);
+                    let v = 1.0 - d.free as f32 / d.total.max(1) as f32;
+                    ui.p.fill(b, 3.0, c.track);
+                    ui.p.fill(rect(b.x, b.y, (b.w * v).max(6.0), b.h), 3.0, load_color(&c, v));
+                    ui.spot(r, &name, 14.0, Act::Url(format!("{}:\\", d.letter)));
+                }
+                a.cut_top(6.0);
+            }
+            if (has_cpu || has_mem) && a.h >= 64.0 {
+                ui.text(tr("Takes the most memory"), a.cut_top(24.0), 12.0, 600, c.dim);
+                a.cut_top(4.0);
+                for p in st.top.iter().take(4) {
+                    if a.h < 34.0 {
+                        break;
+                    }
+                    let mut r = a.cut_top(34.0);
+                    ui.picture(&IconRef::App(p.exe.clone()), r.cut_left(24.0).center(22.0, 22.0));
+                    r.cut_left(10.0);
+                    ui.right(&bytes(p.memory), r.cut_right(74.0), 12.0, 600, c.text);
+                    ui.text(&st.app_name(&p.exe), r, 12.5, 400, c.text);
+                }
+            }
         }
         Island::Ai => limits(ui, a),
         Island::Github => github(ui, a),

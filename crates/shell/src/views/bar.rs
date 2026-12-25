@@ -89,6 +89,21 @@ fn detail(st: &State, i: Island) -> String {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| format!("{}: {} {}", d.letter, bytes(d.free), tr("free"))),
+        Island::System => {
+            let mut parts = vec![];
+            if st.cfg.bar.order.contains(&Island::Cpu) {
+                parts.push(format!("CPU {}", percent(s.cpu)));
+            }
+            if st.cfg.bar.order.contains(&Island::Memory) && s.mem_total > 0 {
+                parts.push(format!("RAM {} ({})", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)));
+            }
+            if st.cfg.bar.order.contains(&Island::Disk) {
+                if let Some(d) = s.disks.first() {
+                    parts.push(format!("{}: {} {}", d.letter, bytes(d.free), tr("free")));
+                }
+            }
+            parts.join(" · ")
+        }
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
         Island::Ai => {
             let all: Vec<_> = on_bar(st).map(|(p, w)| format!("{} {}", p.name, percent(st.cfg.ai.shown(w.used / 100.0)))).collect();
@@ -138,6 +153,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
+        Island::System => w("System"),
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
@@ -191,6 +207,13 @@ fn gauge(f: &mut Flow, v: f32, glyph: char) {
     f.add(24.0, |ui, r| {
         ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, load_color(&c, v), c.track);
         ui.p.icon(glyph, r, 10.0, c.dim);
+    });
+}
+fn mini_gauge(f: &mut Flow, v: f32, glyph: char) {
+    let c = f.c;
+    f.add(20.0, |ui, r| {
+        ui.p.ring(r.cx(), r.cy(), 9.0, 2.1, v, load_color(&c, v), c.track);
+        ui.p.icon(glyph, r, 8.5, c.dim);
     });
 }
 
@@ -331,6 +354,39 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.text(&bytes(d.free), 13.0, 600, c.text);
             f.gap(5.0);
             f.text(tr("free"), 12.5, 400, c.dim);
+        }
+        Island::System => {
+            let s = &st.stats;
+            let mut first = true;
+            for kind in st.cfg.bar.order.iter().copied().filter(|k| k.is_resource()) {
+                if !first {
+                    f.gap(9.0);
+                }
+                first = false;
+                match kind {
+                    Island::Cpu => {
+                        let v = s.cpu;
+                        let col = if v > 0.8 { load_color(&c, v) } else { c.dim };
+                        f.icon(g::CPU, 13.5, col);
+                        f.gap(4.0);
+                        f.sized(&percent(v), "88%", 12.5, 600, c.text);
+                    }
+                    Island::Memory => {
+                        let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
+                        mini_gauge(f, v, g::MEMORY);
+                        f.gap(4.0);
+                        f.sized(&percent(v), "88%", 12.5, 600, c.text);
+                    }
+                    Island::Disk => {
+                        let d = s.disks.first().cloned().unwrap_or_default();
+                        let v = if d.total > 0 { 1.0 - d.free as f32 / d.total as f32 } else { 0.0 };
+                        mini_gauge(f, v, g::DISK);
+                        f.gap(4.0);
+                        f.text(&bytes(d.free), 12.5, 600, c.text);
+                    }
+                    _ => {}
+                }
+            }
         }
         Island::Network => {
             for (glyph, v) in [('↓', st.stats.down), ('↑', st.stats.up)] {
