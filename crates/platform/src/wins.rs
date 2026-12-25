@@ -300,7 +300,10 @@ pub fn minimize(h: isize) {
 }
 pub fn close(h: isize) {
     unsafe {
-        let _ = PostMessageW(Some(hwnd(h)), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0));
+        let h = hwnd(h);
+        if PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).is_err() {
+            let _ = PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0));
+        }
     }
 }
 pub fn hung(h: isize) -> bool {

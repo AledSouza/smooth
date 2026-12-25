@@ -123,6 +123,15 @@ impl App {
             }
             Act::CloseWindow(h) => {
                 wins::close(h);
+                if self.st.switch.contains(&h) || self.switch_all.contains(&h) {
+                    self.st.switch.retain(|x| *x != h);
+                    self.switch_all.retain(|x| *x != h);
+                    self.st.selected = self.st.selected.min(self.st.switch.len().saturating_sub(1));
+                    self.dirty |= topic::VIEW;
+                    if self.panel() == Some(&What::Switcher) && self.switch_all.is_empty() {
+                        self.end_switch();
+                    }
+                }
                 self.after(Tick::Windows, 200);
             }
 

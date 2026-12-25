@@ -1306,6 +1306,18 @@ impl App {
         }
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
+        if self.panel() == Some(&What::Switcher) {
+            let before = self.st.switch.len();
+            self.switch_all.retain(|h| self.st.wins.iter().any(|w| w.hwnd == *h));
+            self.st.switch.retain(|h| self.st.wins.iter().any(|w| w.hwnd == *h));
+            if self.st.switch.len() != before {
+                self.st.selected = self.st.selected.min(self.st.switch.len().saturating_sub(1));
+                self.dirty |= topic::VIEW;
+            }
+            if self.switch_all.is_empty() {
+                self.end_switch();
+            }
+        }
         self.activated();
         if let Some(p) = &self.passing {
             if let Some(h) = self.st.wins.iter().find(|w| !w.minimized && !p.known.contains(&w.hwnd)).map(|w| w.hwnd) {
