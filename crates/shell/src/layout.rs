@@ -19,13 +19,15 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
-    // The apps take what the others leave.
+    // The apps take what the others leave; try to keep all open apps visible on the bar.
     let n = st.tasks.len();
+    let open = st.tasks.iter().filter(|t| !t.windows.is_empty()).count();
+    let want = n.min(open.max(4));
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
         let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
-        if ctx.apps >= n.min(4) && room >= least {
+        if ctx.apps >= want && room >= least {
             break;
         }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.

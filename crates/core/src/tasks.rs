@@ -37,6 +37,53 @@ pub fn pins_first(order: &mut [String], pins: &[String]) {
     order.sort_by_key(|id| pins.iter().position(|p| p == id).unwrap_or(pins.len()));
 }
 
+/// Splits tasks into the indices shown directly on the bar and those placed in the overflow (`...`)
+/// popup. When space is tight, the active app and open apps stay visible on the bar ahead of closed
+/// pins, while preserving the original relative order of the kept icons.
+pub fn split_visible(tasks: &[Task], limit: usize, active: isize) -> (Vec<usize>, Vec<usize>) {
+    if tasks.len() <= limit {
+        return ((0..tasks.len()).collect(), vec![]);
+    }
+    let mut keep = vec![false; tasks.len()];
+    let mut left = limit;
+    if left > 0 {
+        if let Some(i) = tasks.iter().position(|t| t.windows.contains(&active)) {
+            keep[i] = true;
+            left -= 1;
+        }
+    }
+    // Keep other open apps (newest open first if even open apps exceed the bar).
+    for (i, t) in tasks.iter().enumerate().rev() {
+        if left == 0 {
+            break;
+        }
+        if !keep[i] && !t.windows.is_empty() {
+            keep[i] = true;
+            left -= 1;
+        }
+    }
+    // Fill any remaining bar slots with closed pinned apps from left to right.
+    for (i, _) in tasks.iter().enumerate() {
+        if left == 0 {
+            break;
+        }
+        if !keep[i] {
+            keep[i] = true;
+            left -= 1;
+        }
+    }
+    let mut shown = Vec::with_capacity(limit);
+    let mut overflow = Vec::with_capacity(tasks.len() - limit);
+    for (i, kept) in keep.into_iter().enumerate() {
+        if kept {
+            shown.push(i);
+        } else {
+            overflow.push(i);
+        }
+    }
+    (shown, overflow)
+}
+
 /// Finds the installed app a window belongs to. `apps` are `(id, program behind the shortcut)`.
 pub fn match_app(aumid: &str, exe: &str, apps: &[(&str, &str)]) -> Option<usize> {
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
@@ -199,5 +246,29 @@ mod tests {
         assert_eq!(match_app("", r"C:\L\Discord\app-1.0\Tool.exe", &apps), None);
         assert_eq!(match_app("Unknown", r"C:\L\tool.exe", &apps), None);
         assert_eq!(match_app("", "", &[("a", "")]), None);
+    }
+    #[test]
+    fn open_apps_stay_visible_before_closed_pins() {
+        let task = |id: &str, wins: &[isize], pinned: bool| Task { id: id.into(), windows: wins.to_vec(), pinned };
+        let tasks = vec![
+            task("p1", &[], true),
+            task("p2", &[], true),
+            task("p3", &[10], true),
+            task("p4", &[], true),
+            task("o1", &[20], false),
+            task("o2", &[30], false),
+        ];
+        // Limit 4: all 3 open apps (p3, o1, o2) stay on the bar, plus p1; closed pins p2 and p4 go to overflow.
+        let (shown, overflow) = split_visible(&tasks, 4, 20);
+        assert_eq!(shown, vec![0, 2, 4, 5]);
+        assert_eq!(overflow, vec![1, 3]);
+        // Limit 2 with 3 open apps: active (o1) + newest open (o2) stay on bar.
+        let (shown, overflow) = split_visible(&tasks, 2, 20);
+        assert_eq!(shown, vec![4, 5]);
+        assert_eq!(overflow, vec![0, 1, 2, 3]);
+        // Enough room for everything: no overflow.
+        let (shown, overflow) = split_visible(&tasks, 6, 20);
+        assert_eq!(shown, vec![0, 1, 2, 3, 4, 5]);
+        assert!(overflow.is_empty());
     }
 }

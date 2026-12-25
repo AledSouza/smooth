@@ -168,8 +168,9 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
         }
         Island::Apps => {
-            let rest = &st.tasks[ui.ctx.apps.min(st.tasks.len())..];
-            for (n, t) in rest.iter().enumerate() {
+            let (_, overflow) = smooth_core::tasks::split_visible(&st.tasks, ui.ctx.apps, st.active);
+            for (n, idx) in overflow.into_iter().enumerate() {
+                let t = &st.tasks[idx];
                 let r = rect(12.0 + (n % 5) as f32 * 84.0, 12.0 + (n / 5) as f32 * 86.0, 84.0, 86.0).inset(2.0, 2.0);
                 let name = st.app_name(&t.id);
                 let s = ui.spot(r, &name, 14.0, Act::App(t.id.clone()));
