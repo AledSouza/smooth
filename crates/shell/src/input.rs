@@ -527,6 +527,7 @@ impl App {
                 }
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::Shadow => self.set(|c| c.look.shadow = if v < 0.03 { 0.0 } else { v }),
         }
     }
     fn slide_end(&mut self, s: &Slide) {
