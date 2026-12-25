@@ -1137,8 +1137,55 @@ impl App {
             None => self.after(Tick::Unhover, 350),
         }
     }
-    pub fn dropped(&mut self, _h: isize, files: Vec<String>, text: Option<String>) {
+    pub fn dropped(&mut self, h: isize, at: (i32, i32), files: Vec<String>, text: Option<String>) {
         use smooth_core::stash::StashKind;
+        let on_apps = self.index(h).is_some_and(|n| {
+            let (x, y) = self.screens[n].point(at.0, at.1);
+            matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Apps), _)))
+                || self.screens[n].island(Island::Apps).is_some_and(|r| r.contains(x, y))
+        });
+        let has_pinnable = files.iter().any(|f| {
+            let low = f.to_lowercase();
+            low.ends_with(".exe") || low.ends_with(".lnk")
+        });
+        if on_apps && has_pinnable {
+            let mut to_pin = vec![];
+            let mut rest = vec![];
+            for f in files {
+                let low = f.to_lowercase();
+                if low.ends_with(".exe") || low.ends_with(".lnk") {
+                    to_pin.push(f);
+                } else {
+                    rest.push(f);
+                }
+            }
+            let apps: Vec<(&str, &str)> = self.st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+            let mut pins = self.st.pins().to_vec();
+            let mut added = vec![];
+            for path in to_pin {
+                let id = if path.to_lowercase().ends_with(".exe") {
+                    smooth_core::tasks::match_app("", &path, &apps).map(|i| self.st.apps[i].id.clone()).unwrap_or(path)
+                } else {
+                    path
+                };
+                if !pins.contains(&id) {
+                    pins.push(id.clone());
+                    added.push(id);
+                }
+            }
+            if !added.is_empty() {
+                self.set(|c| {
+                    c.bar.hidden_apps.retain(|x| !added.contains(x));
+                    c.bar.pins = Some(pins);
+                });
+                self.after(Tick::Windows, 0);
+            }
+            if !rest.is_empty() {
+                self.keep(StashKind::Files(rest));
+            }
+            self.after(Tick::Unhover, 1200);
+            return;
+        }
         if !files.is_empty() {
             self.keep(StashKind::Files(files));
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {

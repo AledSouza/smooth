@@ -11,7 +11,8 @@ those who use Smooth: what they will notice, in plain words.
 - Configurable glass shadow intensity slider in *Settings → Look → Glass* (0% to 100%, softer 35% default, drag left to turn off completely).
 - Toggleable **Compact system resources** option in *Settings → Bar → Islands*: combines CPU, memory, and disk into one compact card with a unified detail panel, freeing up space for the apps bar.
 - Open apps stay visible on the main bar ahead of closed pinned icons when space is tight.
-- Close button (`X`) on each window card in the Alt+Tab switcher (alongside `Del` and middle-click).
+- Close button (`X`) on each window card in the Alt+Tab switcher (alongside `Del` and middle-click), with reliable `WM_CLOSE` and automatic modal resizing.
+- Drag and drop `.exe` or `.lnk` files onto the Apps bar to pin them directly (dropping on the pill still sends files to Stash).
 - Includes additions from PR #11: optional synced lyrics in the pill and player (LRCLIB, off by default), Bluetooth device battery toast in the pill, custom JSON metric widgets, and search support for `focus 25` and unit conversions (e.g. `10 km to miles`).
 
 ## 0.4.1
