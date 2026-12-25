@@ -862,7 +862,7 @@ impl App {
             Msg::Net(n) => {
                 if st.net != n {
                     // A device that has just connected says its battery in the
-                    // pill, like Oriel; the quick panel already listed it.
+                    // pill; the quick panel already listed it.
                     let fresh = n.devices.iter().find(|d| d.connected && !st.net.devices.iter().any(|o| o.name == d.name && o.connected)).cloned();
                     st.net = n;
                     if let Some(d) = fresh {

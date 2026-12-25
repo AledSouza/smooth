@@ -1,6 +1,6 @@
 //! Readings for user-defined metric widgets.
 //!
-//! Oriel ships dozens of account widgets. Reimplementing every private API
+//! Account widgets are a long tail. Reimplementing every private API
 //! inside the shell would bloat it and require storing other services' keys.
 //! Instead, a widget names one JSON file or HTTPS address and one path in it
 //! (`sales.today`, `data.0.value`). Any small script or public/read-only API
