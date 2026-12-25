@@ -384,6 +384,9 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
         if cfg.codex {
             all.extend(codex());
         }
+        if cfg.antigravity {
+            all.extend(antigravity());
+        }
         let files = t3_files();
         let mut t3: Vec<Plan> = files.iter().flatten().filter_map(|f| usage::t3(&std::fs::read_to_string(f).ok()?)).collect();
         // It reads all accounts together, so one that stayed behind was removed there.
@@ -402,12 +405,13 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
             all.extend(own);
         }
         all = usage::merge(all);
-        // Claude and Codex first, accounts of one service together.
+        // Claude, Codex and Antigravity first, accounts of one service together.
         let maker: Vec<String> = all.iter().map(|p| p.maker.clone()).collect();
         all.sort_by_key(|p| match p.id.as_str() {
             "claude" => 0,
             "codex" => 1,
-            _ => 2 + maker.iter().position(|m| *m == p.maker).unwrap_or(0),
+            "antigravity" => 2,
+            _ => 3 + maker.iter().position(|m| *m == p.maker).unwrap_or(0),
         });
         link.send(Msg::Limits(all, found));
     });
@@ -446,6 +450,34 @@ fn codex() -> Option<Plan> {
         f.read_to_end(&mut b).ok()?;
         usage::codex(&String::from_utf8_lossy(&b), *at)
     })
+}
+/// Google Antigravity quota via the official `agy usage --json` CLI, cached for five minutes.
+fn antigravity() -> Option<Plan> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    static KEPT: Mutex<Option<(Instant, Option<Plan>)>> = Mutex::new(None);
+    {
+        let kept = KEPT.lock().unwrap();
+        if let Some((at, plan)) = kept.as_ref() {
+            let ttl = if plan.is_some() { 290 } else { 30 };
+            if at.elapsed().as_secs() < ttl {
+                return plan.clone();
+            }
+        }
+    }
+    let bin = std::env::var_os("LOCALAPPDATA")
+        .map(|d| PathBuf::from(d).join(r"agy\bin\agy.exe"))
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| PathBuf::from("agy"));
+    let out = std::process::Command::new(bin)
+        .args(["usage", "--json"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| usage::antigravity(&String::from_utf8_lossy(&o.stdout), os::util::now()));
+    *KEPT.lock().unwrap() = Some((Instant::now(), out.clone()));
+    out
 }
 
 /// `screens`: the ones that need a blurred picture, as id, x, y, width, height.
