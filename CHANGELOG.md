@@ -63,3 +63,4 @@ The first version to download, and the first that can replace itself with the ne
 - Alt+Tab lays windows out wider than tall, so two or three of them are next to each other.
 - A bar that hides comes back faster, and spreads out from where the pointer is.
 - AI limits take less room: small rings on the bar, everything else after a click.
+
