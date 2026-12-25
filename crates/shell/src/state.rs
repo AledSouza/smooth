@@ -308,8 +308,6 @@ pub struct Code {
     pub until: Instant,
 }
 
-/// A screenshot the pill has on offer.
-#[derive(Clone, Copy, Debug, PartialEq)]
 /// A Bluetooth device that has just connected, with its battery if known.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeviceToast {
@@ -319,6 +317,7 @@ pub struct DeviceToast {
 }
 
 /// A screenshot the pill has on offer.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shot {
     pub id: u64,
     pub until: Instant,
