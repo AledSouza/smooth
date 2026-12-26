@@ -174,9 +174,19 @@ fn forward(m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let Some(h) = explorer() else { return LRESULT(0) };
     let mut out = 0usize;
     unsafe {
-        SendMessageTimeoutW(h, m, w, l, SMTO_ABORTIFHUNG | SMTO_NOTIMEOUTIFNOTHUNG, 1500, Some(&mut out));
+        SendMessageTimeoutW(h, m, w, l, SMTO_ABORTIFHUNG | SMTO_NOTIMEOUTIFNOTHUNG, 350, Some(&mut out));
     }
     LRESULT(out as isize)
+}
+/// Explorer's taskbar startup message must be posted asynchronously so it runs in Explorer's own loop.
+const TASKBAR_START: u32 = 0x574;
+fn post_explorer(m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(h) = explorer() {
+        unsafe {
+            let _ = PostMessageW(Some(h), m, w, l);
+        }
+    }
+    LRESULT(0)
 }
 
 /// Programs look on the first taskbar for the window that keeps the list of tasks. Without it `ITaskbarList` refuses to
@@ -253,6 +263,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 PostQuitMessage(0);
                 LRESULT(0)
             }
+            // Explorer's taskbar startup message must not run inside a synchronous cross-process send.
+            TASKBAR_START => post_explorer(m, w, l),
             // Everything else that programs ask of the taskbar goes to the real one.
             _ if m >= WM_USER => forward(m, w, l),
             _ => DefWindowProcW(h, m, w, l),
