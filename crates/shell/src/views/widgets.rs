@@ -50,6 +50,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
                 (350.0, h.min(max))
             }
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
+            Island::Mixer => (340.0, (PAD * 2.0 + 30.0 + 48.0 + super::quick::session_height(st)).min(max).min(480.0)),
             Island::Github => (400.0, 260.0),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
@@ -218,6 +219,14 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
         }
         Island::Ai => limits(ui, a),
+        Island::Mixer => {
+            let right = if st.sound.muted { tr("Muted").to_string() } else { percent(st.sound.volume) };
+            title(ui, &mut a, tr("Volume mixer"), &right);
+            let vol = a.cut_top(38.0);
+            ui.slider(vol, if st.sound.muted { 0.0 } else { st.sound.volume }, Some(volume_glyph(st)), tr("Volume"), Slide::Volume);
+            a.cut_top(10.0);
+            ui.out.body = Some((a, super::quick::session_height(st)));
+        }
         Island::Github => github(ui, a),
         Island::ScreenTime => screen(ui, a),
         Island::Wallpaper => {
@@ -645,6 +654,10 @@ pub fn body(ui: &mut Ui, w: &What) {
             let r = a.cut_top(plan_height(p, utc(st)));
             plan(ui, rect(r.x, r.y, r.w, r.h - 10.0), p);
         }
+        return;
+    }
+    if *w == What::Widget(Island::Mixer) {
+        super::quick::sessions(ui, a);
         return;
     }
     if *w != What::Widget(Island::Wallpaper) {

@@ -117,6 +117,7 @@ fn detail(st: &State, i: Island) -> String {
             what + &all.join(", ")
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
+        Island::Mixer => if st.sound.muted { tr("Muted").into() } else { percent(st.sound.volume) },
         _ => String::new(),
     }
 }
@@ -162,6 +163,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::System => w("System"),
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
+        Island::Mixer => w("Volume mixer"),
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
@@ -520,6 +522,13 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
             });
             f.gap(5.0);
+            return;
+        }
+        Island::Mixer => {
+            f.x = 0.0;
+            f.add(f.h, |ui, r| {
+                ui.p.icon(volume_glyph(st), r, 16.0, if st.sound.muted { c.dim } else { c.text });
+            });
             return;
         }
         _ => {}

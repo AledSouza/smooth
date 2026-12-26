@@ -13,6 +13,7 @@ those who use Smooth: what they will notice, in plain words.
 - Open apps stay visible on the main bar ahead of closed pinned icons when space is tight.
 - Close button (`X`) on each window card in the Alt+Tab switcher (alongside `Del` and middle-click), with reliable `WM_CLOSE` and automatic modal resizing.
 - Drag and drop `.exe` or `.lnk` files onto the Apps bar to pin them directly (dropping on the pill still sends files to Stash).
+- Optional circular **Volume mixer** island (*Settings → Bar → Islands*): one click opens the per-app volume mixer directly, and scrolling over it adjusts system volume.
 - Includes additions from PR #11: optional synced lyrics in the pill and player (LRCLIB, off by default), Bluetooth device battery toast in the pill, custom JSON metric widgets, and search support for `focus 25` and unit conversions (e.g. `10 km to miles`).
 
 ## 0.5.0
